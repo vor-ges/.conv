@@ -9,7 +9,7 @@
 - 変換元の拡張子を自動で判別し、**同じ形式への変換は候補に出しません**
 - 常駐しません（右クリックで選んだときだけ起動し、変換後に終了します）
 - 管理者権限は不要です（レジストリは `HKCU` のみ使用）
-- 最高品質／標準品質を `quality.vbs` でワンクリック切り替えできます
+- 最高品質／標準品質を `quality.bat` でワンクリック切り替えできます
 
 ## 対応形式
 
@@ -92,7 +92,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -PythonPath "表示され
 
 ## 品質設定
 
-`quality.vbs` をダブルクリックすると、ダイアログで品質モードを切り替えられます。
+`quality.bat` をダブルクリックすると、ダイアログで品質モードを切り替えられます（画面が一瞬だけ点滅することがあります）。
 
 | ボタン | モード |
 |---|---|
@@ -102,8 +102,6 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -PythonPath "表示され
 
 設定は同じフォルダの `settings.ini` に保存され、**次の変換からすぐ反映されます**（再インストール不要）。
 `settings.ini` はテキストファイルなので、`MaxQuality=1`（最高品質）/ `MaxQuality=0`（標準）を直接書き換えても切り替えられます。ファイルが無い場合は最高品質です。
-
-> VBScript は Microsoft が廃止予定としており、将来の Windows では既定で使えなくなる可能性があります。`quality.vbs` が動かない環境では、`settings.ini` を直接編集してください。
 
 ## 変換の仕様
 
@@ -153,7 +151,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -PythonPath "表示され
 | `Python not found.` | 上記「Python が自動で見つからない場合」を参照。Store 版の場合は python.org の通常版を入れ直す |
 | `Failed to install Python packages.` | ネットワーク接続を確認して `install.bat` を再実行 |
 | mp3 / ogg の変換でエラーになる | 表示された内容を確認。PATH に別の `ffmpeg` がある場合は、そちらが優先されます |
-| `quality.vbs` が動かない / 文字化けする | `settings.ini` を直接編集（`MaxQuality=1` か `0`）。文字化けは、日本語 Windows 以外の環境で起こり得ます |
+| `quality.bat` でダイアログが出ない / 保存できない | `settings.ini` を直接編集（`MaxQuality=1` か `0`）。フォルダが書き込み禁止の場所（`Program Files` など）にある場合は、別の場所に移してください |
 | ダウンロードしたファイルがブロックされる | ファイルのプロパティで「許可する」にチェックを入れる |
 
 ## ファイル構成
@@ -162,7 +160,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -PythonPath "表示され
 .conv/
 ├─ conv.py          変換本体
 ├─ settings.ini     品質設定（MaxQuality=1 / 0）
-├─ quality.vbs      品質設定の切り替え（ダブルクリック用）
+├─ quality.bat      品質設定の切り替え（ダブルクリック用）
+├─ quality.ps1      品質設定ダイアログ本体
 ├─ install.bat      インストール（ダブルクリック用）
 ├─ install.ps1      インストーラー本体
 ├─ uninstall.bat    アンインストール（ダブルクリック用）

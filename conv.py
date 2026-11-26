@@ -19,7 +19,7 @@ IMAGE_FORMATS = {"jpg": "JPEG", "png": "PNG", "webp": "WEBP", "tiff": "TIFF"}
 IMAGE_SOURCES = {"jpg", "jpeg", "png", "jfif", "webp", "tiff", "tif", "svg"}
 SVG_SCALE = 2  # SVGをラスタライズする倍率 (1 = SVG記載のピクセルサイズ)
 
-# ---- 品質設定 (settings.ini / quality.vbs で切り替え) -------------------------
+# ---- 品質設定 (settings.ini / quality.bat で切り替え) -------------------------
 def load_max_quality():
     """settings.ini の MaxQuality を読む (0 = 標準 / それ以外 = 最高品質)。
     ファイルが無い・項目が無い場合は最高品質。"""
