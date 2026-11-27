@@ -214,7 +214,7 @@ def convert_audio(src, target):
 # ============================ 右クリックメニューの登録 ======================
 # 構成: 右クリック -> .conv -> [変換先...] / setting -> best, standard(現在の方に ●)
 CLASSES = r"Software\Classes\SystemFileAssociations"
-DOT = "\u25cf"  # ●
+DOT = "・"
 
 
 def mode_label(mode, current):
