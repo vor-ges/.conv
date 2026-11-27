@@ -22,7 +22,7 @@
 
 | 右クリックできる拡張子 | `.conv` に出る変換先 |
 |---|---|
-| jpg, jpeg, png, webp, tiff, tif | jpg, png, webp, tiff（自分自身を除く） |
+| jpg, jpeg, png, webp, tiff, tif, jfif, svg | jpg, png, webp, tiff（自分自身を除く） |
 
 - `jfif` と `svg` は**変換元のみ**です
 - `jpeg` は `jpg`、`tif` は `tiff` と同じ形式として扱います
