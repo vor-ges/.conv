@@ -1,10 +1,15 @@
 """
-.conv - ファイル拡張子変換
+.conv - ファイル拡張子変換 (エクスプローラーの右クリックメニュー用)
+
   画像 : jpg / jpeg / png / webp / tiff / tif (変換元・先)
          jfif / svg (変換元のみ)
   音声 : ogg / wav / mp3 / m4a / aac
-使い方: pythonw conv.py <入力ファイル> <変換先拡張子>
-常駐しません。右クリックで呼ばれたときだけ起動し、変換後に終了します。
+
+使い方 (右クリックメニューから呼ばれる):
+  pythonw conv.py <入力ファイル> <変換先拡張子>
+  pythonw conv.py --set best|standard      品質モードの切り替え
+
+常駐しません。メニューで選んだときだけ起動し、処理後に終了します。
 """
 import ctypes
 import io
@@ -13,34 +18,40 @@ import shutil
 import subprocess
 import sys
 
-# ---- 画像 -----------------------------------------------------------------
-# jfif は変換先に含めない (変換元としてのみ扱う)
+# ============================ 対応形式 ======================================
+IMAGE_SOURCE_EXTS = ["jpg", "jpeg", "png", "jfif", "webp", "svg", "tiff", "tif"]
+IMAGE_TARGETS = ["jpg", "png", "webp", "tiff"]          # jfif / svg は変換元のみ
+AUDIO_EXTS = ["ogg", "wav", "mp3", "m4a", "aac"]        # 変換元・先
+ALIASES = {"jpeg": "jpg", "tif": "tiff"}                # 同じ形式として扱う
 IMAGE_FORMATS = {"jpg": "JPEG", "png": "PNG", "webp": "WEBP", "tiff": "TIFF"}
-IMAGE_SOURCES = {"jpg", "jpeg", "png", "jfif", "webp", "tiff", "tif", "svg"}
+IMAGE_SOURCES = set(IMAGE_SOURCE_EXTS)
 SVG_SCALE = 2  # SVGをラスタライズする倍率 (1 = SVG記載のピクセルサイズ)
 
-# ---- 品質設定 (settings.ini / quality.bat で切り替え) -------------------------
-def load_max_quality():
-    """settings.ini の MaxQuality を読む (0 = 標準 / それ以外 = 最高品質)。
-    ファイルが無い・項目が無い場合は最高品質。"""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings.ini")
+# ============================ 品質モード ====================================
+REG_APP = r"Software\dotconv"      # 設定の保存先 (HKCU)
+MODES = ("best", "standard")
+
+
+def get_mode():
+    """現在の品質モード。未設定なら best。
+    環境変数 DOTCONV_MODE があればそれを優先 (テスト用)。"""
+    env = os.environ.get("DOTCONV_MODE", "").lower()
+    if env in MODES:
+        return env
     try:
-        with open(path, encoding="utf-8", errors="ignore") as f:
-            for line in f:
-                line = line.strip().lstrip("\ufeff")
-                if not line or line[0] in ";#" or "=" not in line:
-                    continue
-                key, _, val = line.partition("=")
-                if key.strip().lower() == "maxquality":
-                    return val.strip() != "0"
-    except OSError:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REG_APP) as k:
+            value, _ = winreg.QueryValueEx(k, "Mode")
+        if str(value).lower() == "standard":
+            return "standard"
+    except (ImportError, OSError):
         pass
-    return True
+    return "best"
 
 
-MAX_QUALITY = load_max_quality()
+MODE = get_mode()
 
-if MAX_QUALITY:
+if MODE == "best":
     # 最高品質: 無劣化にできる形式は無劣化、非可逆形式は最高設定
     JPEG_KW = {"quality": 100, "subsampling": 0}   # 4:4:4 (色情報を間引かない)
     WEBP_KW = {"lossless": True, "quality": 100}   # 無劣化
@@ -63,10 +74,10 @@ else:
         "aac": ["-c:a", "aac", "-b:a", "192k"],
     }
 
-# ---- 音声 -----------------------------------------------------------------
-AUDIO_SOURCES = set(AUDIO_CODECS)
+AUDIO_SOURCES = set(AUDIO_EXTS)
 
 
+# ============================ 共通 ==========================================
 def msg(text, icon=0x10):
     try:
         ctypes.windll.user32.MessageBoxW(0, text, ".conv", icon)
@@ -200,8 +211,137 @@ def convert_audio(src, target):
         raise RuntimeError((r.stderr or "ffmpeg が失敗しました。").strip()[-800:])
 
 
+# ============================ 右クリックメニューの登録 ======================
+# 構成: 右クリック -> .conv -> [変換先...] / setting -> best, standard(現在の方に ●)
+CLASSES = r"Software\Classes\SystemFileAssociations"
+DOT = "\u25cf"  # ●
+
+
+def mode_label(mode, current):
+    return f"{mode} {DOT}" if mode == current else mode
+
+
+def _set(path, name, value, kind=None):
+    import winreg
+    kind = winreg.REG_SZ if kind is None else kind
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_SET_VALUE) as k:
+        winreg.SetValueEx(k, name, 0, kind, value)
+
+
+def _delete_tree(path):
+    import winreg
+    try:
+        k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_ALL_ACCESS)
+    except FileNotFoundError:
+        return
+    with k:
+        while True:
+            try:
+                sub = winreg.EnumKey(k, 0)
+            except OSError:
+                break
+            _delete_tree(path + "\\" + sub)
+    winreg.DeleteKey(winreg.HKEY_CURRENT_USER, path)
+
+
+def _delete_if_empty(path):
+    """サブキーも値も無いときだけキーを削除する (他のアプリの設定は消さない)。"""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_ALL_ACCESS) as k:
+            subkeys, values, _ = winreg.QueryInfoKey(k)
+    except FileNotFoundError:
+        return
+    if subkeys == 0 and values == 0:
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, path)
+        except OSError:
+            pass
+
+
+def _menu_groups():
+    return [(IMAGE_SOURCE_EXTS, IMAGE_TARGETS), (AUDIO_EXTS, AUDIO_EXTS)]
+
+
+def write_mode(mode):
+    _set(REG_APP, "Mode", mode)
+
+
+def register_menu(pythonw, script):
+    """右クリックメニューを (再) 登録する。現在のモードは維持 (未設定なら best)。"""
+    mode = get_mode()
+    unregister_menu(remove_settings=False)
+    write_mode(mode)
+
+    for sources, targets in _menu_groups():
+        for src in sources:
+            root = f"{CLASSES}\\.{src}\\shell\\conv"
+            _set(root, "MUIVerb", ".conv")
+            _set(root, "SubCommands", "")
+
+            own = ALIASES.get(src, src)  # 同じ形式への変換は出さない
+            i = 0
+            for t in targets:
+                if t == own:
+                    continue
+                i += 1
+                verb = f"{root}\\shell\\{i:02d}_{t}"
+                _set(verb, "MUIVerb", f".{t}")
+                _set(verb + "\\command", "", f'"{pythonw}" "{script}" "%1" {t}')
+
+            # 一番下: setting > best / standard
+            import winreg
+            setting = f"{root}\\shell\\99_setting"
+            _set(setting, "MUIVerb", "setting")
+            _set(setting, "SubCommands", "")
+            _set(setting, "CommandFlags", 0x20, winreg.REG_DWORD)  # 上に区切り線
+            for n, m in enumerate(MODES, 1):
+                mk = f"{setting}\\shell\\{n}_{m}"
+                _set(mk, "MUIVerb", mode_label(m, mode))
+                _set(mk + "\\command", "", f'"{pythonw}" "{script}" --set {m}')
+
+
+def unregister_menu(remove_settings=True):
+    for sources, _ in _menu_groups():
+        for src in sources:
+            _delete_tree(f"{CLASSES}\\.{src}\\shell\\conv")
+            _delete_if_empty(f"{CLASSES}\\.{src}\\shell")   # 空になった親キーだけ掃除
+            _delete_if_empty(f"{CLASSES}\\.{src}")
+    if remove_settings:
+        _delete_tree(REG_APP)
+
+
+def refresh_labels(mode):
+    """メニュー上の ● を現在のモードに合わせる (登録されていない拡張子は無視)。"""
+    import winreg
+    for sources, _ in _menu_groups():
+        for src in sources:
+            for n, m in enumerate(MODES, 1):
+                path = f"{CLASSES}\\.{src}\\shell\\conv\\shell\\99_setting\\shell\\{n}_{m}"
+                try:
+                    k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_SET_VALUE)
+                except FileNotFoundError:
+                    continue
+                with k:
+                    winreg.SetValueEx(k, "MUIVerb", 0, winreg.REG_SZ, mode_label(m, mode))
+
+
+def set_mode(mode):
+    write_mode(mode)
+    refresh_labels(mode)
+
+
 # ============================ main ==========================================
 def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "--set":
+        mode = sys.argv[2].lower()
+        if mode in MODES:
+            try:
+                set_mode(mode)
+            except Exception as e:  # noqa: BLE001
+                msg(f"設定を保存できませんでした。\n\n{e}")
+        return
+
     if len(sys.argv) < 3:
         return
     src, target = sys.argv[1], sys.argv[2].lower().lstrip(".")
