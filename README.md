@@ -82,7 +82,9 @@ Windows 11 では、右クリックメニューの **「その他のオプショ
 ## アンインストール
 
 `uninstall.py` をダブルクリック、またはこのフォルダ内で起動したPowershellで"py uninstall.py"を実行します。
+
 右クリックメニューと品質設定（レジストリ）が削除されます。
+
 インストールした Python パッケージは残るので、不要なら `pip uninstall pillow pymupdf imageio-ffmpeg` で削除してください。
 
 ## 変換の仕様
