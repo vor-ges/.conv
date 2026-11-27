@@ -4,6 +4,7 @@
   画像 : jpg / jpeg / png / webp / tiff / tif (変換元・先)
          jfif / svg (変換元のみ)
   音声 : ogg / wav / mp3 / m4a / aac
+  動画 : mp4 / mkv / mov
 
 使い方 (右クリックメニューから呼ばれる):
   pythonw conv.py <入力ファイル> <変換先拡張子>
@@ -14,6 +15,7 @@
 import ctypes
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -22,6 +24,7 @@ import sys
 IMAGE_SOURCE_EXTS = ["jpg", "jpeg", "png", "jfif", "webp", "svg", "tiff", "tif"]
 IMAGE_TARGETS = ["jpg", "png", "webp", "tiff"]          # jfif / svg は変換元のみ
 AUDIO_EXTS = ["ogg", "wav", "mp3", "m4a", "aac"]        # 変換元・先
+VIDEO_EXTS = ["mp4", "mkv", "mov"]                        # 変換元・先
 ALIASES = {"jpeg": "jpg", "tif": "tiff"}                # 同じ形式として扱う
 IMAGE_FORMATS = {"jpg": "JPEG", "png": "PNG", "webp": "WEBP", "tiff": "TIFF"}
 IMAGE_SOURCES = set(IMAGE_SOURCE_EXTS)
@@ -75,6 +78,7 @@ else:
     }
 
 AUDIO_SOURCES = set(AUDIO_EXTS)
+VIDEO_SOURCES = set(VIDEO_EXTS)
 
 
 # ============================ 共通 ==========================================
@@ -211,10 +215,164 @@ def convert_audio(src, target):
         raise RuntimeError((r.stderr or "ffmpeg が失敗しました。").strip()[-800:])
 
 
+# ============================ 動画 ==========================================
+# 方針:
+#   1) 変換先のコンテナが今の映像・音声コーデックを入れられるなら、再エンコードせず
+#      コンテナだけ入れ替える (無劣化・高速。mkv -> mp4 など)
+#   2) 入れられない場合だけ再エンコードする (時間がかかる)
+MUXERS = {"mp4": "mp4", "mkv": "matroska", "mov": "mov"}
+
+# コンテナ -> (入れられる映像コーデック, 入れられる音声コーデック)
+COPY_OK = {
+    "mp4":  ({"h264", "hevc", "mpeg4", "av1"}, {"aac", "mp3", "ac3", "eac3"}),
+    "mov":  ({"h264", "hevc", "mpeg4"}, {"aac", "mp3", "alac", "ac3"}),
+    "mkv":  ({"h264", "hevc", "mpeg4", "vp8", "vp9", "av1"},
+             {"aac", "mp3", "opus", "vorbis", "ac3", "eac3", "flac", "alac", "dts"}),
+}
+PCM_OK = {"mov", "mkv"}  # pcm_* 音声を入れられるコンテナ
+
+
+def probe_streams(ffmpeg, src):
+    """映像コーデックと音声コーデック一覧を返す (ffprobe が無いので ffmpeg -i の出力を読む)。"""
+    r = subprocess.run(
+        [ffmpeg, "-hide_banner", "-i", src],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, encoding="utf-8", errors="replace",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    video, audio = None, []
+    for line in r.stderr.splitlines():
+        m = re.search(r"Stream #\d+:\d+.*?: (Video|Audio): ([A-Za-z0-9_]+)", line)
+        if not m:
+            continue
+        kind, codec = m.group(1), m.group(2).lower()
+        if kind == "Video":
+            if "attached pic" not in line and video is None:  # ジャケット画像は除く
+                video = codec
+        else:
+            audio.append(codec)
+    return video, audio
+
+
+def can_copy(target, video, audio):
+    vok, aok = COPY_OK[target]
+    if video is not None and video not in vok:
+        return False
+    for a in audio:
+        if a in aok or (a.startswith("pcm_") and target in PCM_OK):
+            continue
+        return False
+    return True
+
+
+def video_encode_args(target):
+    best = MODE == "best"
+    v = ["-c:v", "libx264", "-crf", "12" if best else "23",
+         "-preset", "slow" if best else "medium", "-pix_fmt", "yuv420p"]
+    a = ["-c:a", "aac", "-b:a", "320k" if best else "192k"]
+    extra = ["-movflags", "+faststart"] if target in ("mp4", "mov") else []
+    # 幅・高さが奇数だとエンコードできないので偶数に揃える
+    vf = ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
+    return vf + v + a + extra
+
+
+def open_console(title):
+    """進捗表示用のコンソールを開く (pythonw はコンソールを持たないため)。"""
+    try:
+        k = ctypes.windll.kernel32
+        if not k.AllocConsole():
+            return None
+        k.SetConsoleTitleW(title)
+        k.SetConsoleOutputCP(65001)
+        return open("CONOUT$", "w", encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def close_console(con):
+    if con is None:
+        return
+    try:
+        con.close()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        ctypes.windll.kernel32.FreeConsole()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def convert_video(src, target):
+    ffmpeg = find_ffmpeg()
+    if not ffmpeg:
+        msg("ffmpeg が見つかりません。\n`pip install imageio-ffmpeg` を実行するか、\nffmpeg を PATH に追加してください。")
+        return
+
+    dst = unique_path(os.path.splitext(src)[0], target)
+    tmp = dst + ".part"  # 完成するまでは .part 付きで書き、最後に名前を戻す
+
+    video, audio = probe_streams(ffmpeg, src)
+    if can_copy(target, video, audio):
+        args = ["-c", "copy"]
+        if video == "hevc" and target in ("mp4", "mov"):
+            args += ["-tag:v", "hvc1"]  # Apple 系プレーヤー向け
+        if target in ("mp4", "mov"):
+            args += ["-movflags", "+faststart"]
+        mode_text = "コンテナの入れ替えのみ (再エンコードなし)"
+    else:
+        args = video_encode_args(target)
+        mode_text = "再エンコード (時間がかかります)"
+
+    cmd = [
+        ffmpeg, "-hide_banner", "-loglevel", "warning", "-stats", "-y",
+        "-i", src,
+        "-map", "0:V:0?", "-map", "0:a?",   # 映像1本 + 全音声 (字幕・データは含めない)
+        "-sn", "-dn", "-map_metadata", "0",
+        *args, "-f", MUXERS[target], tmp,
+    ]
+
+    name = os.path.basename(src)
+    con = open_console(f".conv  {name} -> .{target}")
+    if con:
+        con.write(f"{name} -> .{target}\n{mode_text}\n(このウィンドウを閉じると中断します)\n\n")
+        con.flush()
+
+    tail = ""
+    try:
+        proc = subprocess.Popen(
+            cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE, bufsize=0,
+            creationflags=0 if con else getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        while True:
+            chunk = proc.stderr.read(4096)
+            if not chunk:
+                break
+            text = chunk.decode("utf-8", errors="replace")
+            tail = (tail + text)[-3000:]
+            if con:
+                con.write(text)
+                con.flush()
+        rc = proc.wait()
+    finally:
+        close_console(con)
+
+    if rc != 0:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        lines = [l for l in re.split(r"[\r\n]+", tail)
+                 if l.strip() and not l.lstrip().startswith(("frame=", "size="))]
+        raise RuntimeError("\n".join(lines[-8:]) or "ffmpeg が失敗しました。")
+    os.replace(tmp, dst)
+
+
 # ============================ 右クリックメニューの登録 ======================
 # 構成: 右クリック -> .conv -> [変換先...] / setting -> best, standard(現在の方に ●)
 CLASSES = r"Software\Classes\SystemFileAssociations"
-DOT = "・"
+DOT = "\u25cf"  # ●
 
 
 def mode_label(mode, current):
@@ -259,8 +417,12 @@ def _delete_if_empty(path):
             pass
 
 
+# 以前のバージョンで登録していた (現在は対応していない) 拡張子。再インストール時に掃除する
+LEGACY_EXTS = ["avi", "webm", "wmv"]
+
+
 def _menu_groups():
-    return [(IMAGE_SOURCE_EXTS, IMAGE_TARGETS), (AUDIO_EXTS, AUDIO_EXTS)]
+    return [(IMAGE_SOURCE_EXTS, IMAGE_TARGETS), (AUDIO_EXTS, AUDIO_EXTS), (VIDEO_EXTS, VIDEO_EXTS)]
 
 
 def write_mode(mode):
@@ -302,7 +464,8 @@ def register_menu(pythonw, script):
 
 
 def unregister_menu(remove_settings=True):
-    for sources, _ in _menu_groups():
+    groups = _menu_groups() + [(LEGACY_EXTS, [])]
+    for sources, _ in groups:
         for src in sources:
             _delete_tree(f"{CLASSES}\\.{src}\\shell\\conv")
             _delete_if_empty(f"{CLASSES}\\.{src}\\shell")   # 空になった親キーだけ掃除
@@ -356,6 +519,8 @@ def main():
             convert_audio(src, target)
         elif ext in IMAGE_SOURCES and target in IMAGE_FORMATS:
             convert_image(src, target)
+        elif ext in VIDEO_SOURCES and target in VIDEO_EXTS:
+            convert_video(src, target)
         else:
             msg(f"未対応の変換です: .{ext} -> .{target}")
     except Exception as e:  # noqa: BLE001
