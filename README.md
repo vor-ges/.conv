@@ -180,7 +180,8 @@ Windows 11 では、右クリックメニューの **「その他のオプショ
 - 営利目的での利用（会社の業務での利用など）は許可されません
 - 再配布する場合は、ライセンスの条件（または上記 URL）と、下記の `Required Notice` の行を付けてください
 - OSI の定義する「オープンソース」ではなく、ソース公開型のライセンスです
-Required Notice: Copyright (c) 2026 vor_ges
+
+`Required Notice: Copyright (c) 2026 vor_ges`
  
 ### 利用しているライブラリ
  
