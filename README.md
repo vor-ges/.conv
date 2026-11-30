@@ -173,14 +173,19 @@ Windows 11 では、右クリックメニューの **「その他のオプショ
 `--set` が実行されると、現在のモードを保存し、メニューの表示名（● の位置）を書き換えます。
 
 ## ライセンス
-
-<!-- TODO: このプロジェクトのライセンスを決めて記載してください -->
-
+ 
+このプロジェクトは [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)（SPDX: `PolyForm-Noncommercial-1.0.0`）で提供します。
+ 
+- 個人利用、趣味、研究、教育機関・非営利団体・公的機関などでの**非営利目的**の利用・改変・再配布が可能です
+- 営利目的での利用（会社の業務での利用など）は許可されません
+- 再配布する場合は、ライセンスの条件（または上記 URL）と、下記の `Required Notice` の行を付けてください
+- OSI の定義する「オープンソース」ではなく、ソース公開型のライセンスです
+Required Notice: Copyright (c) 2026 vor_ges
+ 
+### 利用しているライブラリ
+ 
 利用している主なライブラリのライセンスは次の通りです。
-
+ 
 - [Pillow](https://github.com/python-pillow/Pillow): HPND
 - [PyMuPDF](https://github.com/pymupdf/PyMuPDF): AGPL-3.0（商用ライセンスも提供）
 - [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg): BSD-2-Clause（同梱の FFmpeg は別途 FFmpeg のライセンスに従います）
-
-> このリポジトリはこれらのライブラリを同梱せず、インストール時に `pip` で取得します。
-> 将来 exe 化などで同梱して配布する場合は、各ライセンスの条件（特に PyMuPDF の AGPL-3.0 と FFmpeg）を確認してください。
