@@ -181,7 +181,7 @@ Windows 11 では、右クリックメニューの **「その他のオプショ
 - 再配布する場合は、ライセンスの条件（または上記 URL）と、下記の `Required Notice` の行を付けてください
 - OSI の定義する「オープンソース」ではなく、ソース公開型のライセンスです
 
-`Required Notice: Copyright (c) 2026 vor_ges`
+`Required Notice: Copyright (C) 2026 vor_ges and nur_ieren`
  
 ### 利用しているライブラリ
  
