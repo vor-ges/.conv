@@ -1,192 +1,199 @@
 # .conv
 
-エクスプローラーの右クリックメニューから、画像・音声・動画ファイルの拡張子をその場で変換する Windows 用ツールです。
+[日本語](README.ja.md)
+
+A Windows tool that converts image, audio, and video file extensions on the spot from Explorer's right-click menu.
 
 ```
 .conv
- ├─ .png         ← 変換先 (元の拡張子と同じ形式は出ません)
+ ├─ .png         ← conversion targets (the same format as the source is not shown)
  ├─ .webp
  ├─ .tiff
- └─ setting      ← 品質モードの切り替え
+ └─ setting      ← quality mode switch
      ├─ best ●
      └─ standard
 ```
 
-- 常駐せず、変換元の拡張子を自動で判別して、変換先を表示します
-- 品質モード（best / standard）をメニューから切り替えられます
-- 管理者権限は不要です（レジストリは `HKCU` のみ使用）
+- Does not stay resident; it detects the source extension automatically and shows the conversion targets
+- Quality mode (best / standard) can be switched from the menu
+- No administrator privileges required (registry use is `HKCU` only)
 
-## 対応形式
+## Supported formats
 
-### 画像
+### Images
 
-| 右クリックできる拡張子 | `.conv` に出る変換先 |
+| Right-clickable extensions | Targets shown in `.conv` |
 |---|---|
-| jpg, jpeg, png, webp, tiff, tif, jfif, svg | jpg, png, webp, tiff（自分自身を除く） |
+| jpg, jpeg, png, webp, tiff, tif, jfif, svg | jpg, png, webp, tiff (excluding itself) |
 
-- `jfif` と `svg` は**変換元のみ**です
-- `jpeg` は `jpg`、`tif` は `tiff` と同じ形式として扱います
-- `svg` はラスタライズして出力します（既定は2倍サイズ）。ラスター画像から SVG への変換はできません
+- `jfif` and `svg` are **source only**
+- `jpeg` is treated as the same format as `jpg`, and `tif` as `tiff`
+- `svg` is rasterized on output (2x size by default). Raster images cannot be converted to SVG
 
-### 音声
+### Audio
 
-| 右クリックできる拡張子 | `.conv` に出る変換先 |
+| Right-clickable extensions | Targets shown in `.conv` |
 |---|---|
-| ogg, wav, mp3, m4a, aac | ogg, wav, mp3, m4a, aac（自分自身を除く） |
+| ogg, wav, mp3, m4a, aac | ogg, wav, mp3, m4a, aac (excluding itself) |
 
-### 動画
+### Video
 
-| 右クリックできる拡張子 | `.conv` に出る変換先 |
+| Right-clickable extensions | Targets shown in `.conv` |
 |---|---|
-| mp4, mkv, mov | mp4, mkv, mov（自分自身を除く） |
+| mp4, mkv, mov | mp4, mkv, mov (excluding itself) |
 
-## 必要なもの
+## Requirements
 
 - Windows 10 / 11
 - [Python 3](https://www.python.org/)
 
-必要な Python パッケージは、インストーラーが自動で入れます。
+Required Python packages are installed automatically by the installer.
 
-| パッケージ | 用途 |
+| Package | Purpose |
 |---|---|
-| Pillow | 画像の変換 |
-| PyMuPDF | SVG の読み込み |
-| imageio-ffmpeg | 音声の変換（PATH に `ffmpeg` がある場合、それを優先） |
+| Pillow | Image conversion |
+| PyMuPDF | Loading SVG |
+| imageio-ffmpeg | Audio conversion (if `ffmpeg` is on PATH, that is preferred) |
 
-## インストール
+## Installation
 
-1. このフォルダ一式を、好きな場所に置き、決めたら移動しないでください。
-2. `install.py` をダブルクリック、またはこのフォルダ内で起動したPowershellで"py install.py"を実行します。
-3. 「インストール完了。」と表示されたら完了です
+1. Place this folder wherever you like, and do not move it once decided.
+2. Double-click `install.py`, or run "py install.py" in PowerShell opened in this folder.
+3. When "インストール完了。" is displayed, it is done.
 
-### Windows 11 の場合
+### On Windows 11
 
-Windows 11 では、右クリックメニューの **「その他のオプションを確認」**（または `Shift + F10`）を開いた先に `.conv` が表示されます。
+On Windows 11, `.conv` appears under **"Show more options"** in the right-click menu (or `Shift + F10`).
 
-## 使い方
+## How to use
 
-### 変換する
+### Converting
 
-1. 変換したいファイルを右クリックします
-2. `.conv` を選びます
-3. 変換先の拡張子を選びます
+1. Right-click the file you want to convert
+2. Select `.conv`
+3. Select the target extension
 
-変換後のファイルは、元ファイルと同じフォルダに作られます。
+The converted file is created in the same folder as the original.
 
-- 元ファイルは削除されません
-- 同名ファイルがある場合は上書きせず、`名前_1.拡張子`、`名前_2.拡張子` のように連番を付けます
-- 失敗した場合は、メッセージボックスで理由が表示されます
+- The original file is not deleted
+- If a file with the same name exists, it is not overwritten; a sequence number is added like `name_1.ext`, `name_2.ext`
+- If it fails, the reason is shown in a message box
 
-### 品質を切り替える
+### Switching quality
 
-`.conv` の一番下の **setting** から **best** か **standard** を選びます。
-選ぶと、メニューの ● が選んだ方に移ります（反映を見るには、メニューを開き直してください）。
+Select **best** or **standard** from **setting** at the bottom of `.conv`.
+The ● in the menu moves to the selected one (reopen the menu to see it reflected).
 
-設定はレジストリ（`HKEY_CURRENT_USER\Software\dotconv` の `Mode`）に保存され、**次の変換からすぐ反映されます**。再インストールは不要です。
-`install.py` を再実行しても、現在のモードは維持されます。未設定の場合は best です。
+The setting is saved in the registry (`Mode` under `HKEY_CURRENT_USER\Software\dotconv`) and **applies immediately from the next conversion**. No reinstall needed.
+Re-running `install.py` keeps the current mode. If unset, it is best.
 
-## アンインストール
+## Uninstall
 
-`uninstall.py` をダブルクリックします（動かない場合は `py uninstall.py`）。
-右クリックメニューと品質設定（レジストリ）が削除されます。
-インストールした Python パッケージは残るので、不要なら `pip uninstall pillow pymupdf imageio-ffmpeg` で削除してください。
+Double-click `uninstall.py` (if it does not run, `py uninstall.py`).
+The right-click menu and quality setting (registry) are removed.
+Installed Python packages remain; delete them with `pip uninstall pillow pymupdf imageio-ffmpeg` if not needed.
 
-## 変換の仕様
+## Conversion specifications
 
-| 変換先 | best（既定） | standard |
+| Target | best (default) | standard |
 |---|---|---|
-| jpg | 品質 100・4:4:4 | 品質 95 |
-| webp | **無劣化（lossless）** | 品質 90 |
-| png | 無劣化 | 無劣化 |
-| tiff | 無劣化（LZW 圧縮） | 無劣化（LZW 圧縮） |
-| wav | **24bit PCM（無劣化）** | 16bit PCM |
-| m4a | **ALAC（無劣化）** | AAC 192 kbps |
-| mp3 | 320 kbps（最大） | VBR 高音質（`-q:a 2`） |
+| jpg | Quality 100, 4:4:4 | Quality 95 |
+| webp | **Lossless** | Quality 90 |
+| png | Lossless | Lossless |
+| tiff | Lossless (LZW compression) | Lossless (LZW compression) |
+| wav | **24bit PCM (lossless)** | 16bit PCM |
+| m4a | **ALAC (lossless)** | AAC 192 kbps |
+| mp3 | 320 kbps (max) | VBR high quality (`-q:a 2`) |
 | aac | AAC 320 kbps | AAC 192 kbps |
-| ogg | Vorbis 最高品質（`-q:a 10`） | Vorbis `-q:a 5` |
+| ogg | Vorbis highest quality (`-q:a 10`) | Vorbis `-q:a 5` |
 
-- jpg は透過部分を白背景で塗りつぶします。jpg と webp は Exif を引き継ぎます
-- 品質 100 でも再エンコードのため、わずかに劣化します
-- 音声はメタデータ（タグ）を引き継ぎ、アルバムアートは除去します
-- best は、standard よりファイルサイズがかなり大きくなります
-- SVG の倍率（`SVG_SCALE`）など、メニューに無い設定は `conv.py` の冒頭で変更できます
+- jpg fills transparent parts with a white background. jpg and webp carry over Exif
+- Even at quality 100, there is slight degradation due to re-encoding
+- Audio carries over metadata (tags); album art is removed
+- best produces considerably larger files than standard
+- Settings not in the menu, such as the SVG scale (`SVG_SCALE`), can be changed at the top of `conv.py`
 
-## 動画の変換
+## Video conversion
 
-動画は、次の順で処理します。
+Video is processed in the following order.
 
-無劣化でコンテナの入れ替えができる組み合わせは次の通りです（映像・音声の**すべて**が当てはまる場合）。
+Combinations that allow lossless container swapping are as follows (when **all** video and audio match).
 
-| 変換先 | 入れ替えられる映像 | 入れ替えられる音声 |
+| Target | Swappable video | Swappable audio |
 |---|---|---|
 | mp4 | h264, hevc, mpeg4, av1 | aac, mp3, ac3, eac3 |
 | mov | h264, hevc, mpeg4 | aac, mp3, alac, ac3, pcm |
 | mkv | h264, hevc, mpeg4, vp8, vp9, av1 | aac, mp3, opus, vorbis, ac3, eac3, flac, alac, dts, pcm |
 
-無劣化で入れ替えられない場合の再エンコード設定です。
+Re-encoding settings when lossless swapping is not possible.
 
-| 変換先 | best | standard |
+| Target | best | standard |
 |---|---|---|
-| mp4 / mkv / mov | H.264 CRF 12（preset slow） + AAC 320 kbps | H.264 CRF 23（preset medium） + AAC 192 kbps |
+| mp4 / mkv / mov | H.264 CRF 12 (preset slow) + AAC 320 kbps | H.264 CRF 23 (preset medium) + AAC 192 kbps |
 
-- 変換中は黒いウィンドウに ffmpeg の進捗が表示されます。**ウィンドウを閉じると中断**できます
-- 再エンコード時は、映像が 8bit 4:2:0 になります（10bit・HDR・4:4:4 の映像は変わります）。幅や高さが奇数の映像は、1px 削って偶数にそろえます
-- 映像は1本目のみ、音声は全トラックを引き継ぎます。字幕・データ・サムネイル画像は含まれません
+- During conversion, ffmpeg progress is shown in a black window. **Closing the window cancels** it
+- When re-encoding, video becomes 8bit 4:2:0 (10bit, HDR, and 4:4:4 video will change). Video with odd width or height is trimmed by 1px to make it even
+- Only the first video track is kept; all audio tracks are carried over. Subtitles, data, and thumbnail images are not included
 
-## 既知の制限
+## Known limitations
 
-- 複数ファイルを選択して実行すると、1ファイルずつ別々に処理が起動します
-- アニメーション webp や複数ページの tiff は、最初の1フレーム／1ページだけが変換されます
-- SVG は、複雑なフィルターや埋め込みフォントなどが再現されない場合があります
-- 長い音声ファイルは、変換が終わるまで何も表示されません
-- mp3 や aac などの非可逆形式への変換では、best にしても音質が少し落ちます
-- メニューには `conv.py` のパスを登録しているため、フォルダを移動した場合は `install.py` を再実行してください
-- 動画を複数選択すると、同時に複数の変換が始まって PC が重くなります。1本ずつ実行するのをおすすめします
-- 動画の再エンコードは CPU で行います
+- Running with multiple files selected launches processing separately for each file
+- For animated webp and multi-page tiff, only the first frame/page is converted
+- SVG may not reproduce complex filters or embedded fonts
+- Long audio files show nothing until conversion finishes
+- Converting to lossy formats such as mp3 and aac loses some quality even with best
+- The menu registers the path of `conv.py`, so if you move the folder, re-run `install.py`
+- Selecting multiple videos starts multiple conversions at once and makes the PC heavy. One at a time is recommended
+- Video re-encoding is done on the CPU
 
-## トラブルシューティング
+## Troubleshooting
 
-| 症状 | 対処 |
+| Symptom | Fix |
 |---|---|
-| `install.py` をダブルクリックしても動かない | このフォルダでコマンドプロンプトか PowerShell を開き、`py install.py` を実行 |
-| `pythonw.exe が見つかりません` | python.org の通常版の Python で `install.py` を実行 |
-| メニューに `.conv` が出ない | Windows 11 は「その他のオプションを確認」の中を確認。それでも出ない場合は `install.py` を再実行 |
-| ● が動かない | メニューを一度閉じて、開き直す。それでも変わらなければ `install.py` を再実行 |
-| `Failed` や pip のエラーが出る | ネットワーク接続を確認して `install.py` を再実行 |
-| 動画の変換が終わらない | 再エンコードは時間がかかります。黒いウィンドウの進捗（`time=` や `speed=`）を確認。急ぐ場合は standard にするか、コンテナの入れ替えができる形式を選ぶ |
-| mp3 / ogg の変換でエラーになる | 表示された内容を確認。PATH に別の `ffmpeg` がある場合は、そちらが優先されます |
+| Double-clicking `install.py` does nothing | Open Command Prompt or PowerShell in this folder and run `py install.py` |
+| `pythonw.exe が見つかりません` | Run `install.py` with the regular Python from python.org |
+| `.conv` does not appear in the menu | On Windows 11, check inside "Show more options". If still missing, re-run `install.py` |
+| ● does not move | Close the menu and reopen it. If still unchanged, re-run `install.py` |
+| `Failed` or pip errors appear | Check the network connection and re-run `install.py` |
+| Video conversion does not finish | Re-encoding takes time. Check the progress in the black window (`time=` / `speed=`). If in a hurry, use standard or a format that allows container swapping |
+| Errors converting mp3 / ogg | Check the displayed content. If another `ffmpeg` is on PATH, that one is preferred |
 
-## ファイル構成
+## File structure
 
 ```
 .conv/
-├─ conv.py        変換本体 / 右クリックメニューの登録・品質設定
-├─ install.py     インストーラー
-├─ uninstall.py   アンインストーラー
+├─ conv.py        Conversion core / right-click menu registration and quality setting
+├─ install.py     Installer
+├─ uninstall.py   Uninstaller
 └─ README.md
 ```
 
-## 仕組み
+## How it works
 
-`install.py` が、対象の拡張子ごとに `HKCU\Software\Classes\SystemFileAssociations\.拡張子\shell\conv` を登録します。
-各変換先のコマンドは `pythonw.exe conv.py "%1" 変換先拡張子`、品質の切り替えは `pythonw.exe conv.py --set best|standard` です。
-`--set` が実行されると、現在のモードを保存し、メニューの表示名（● の位置）を書き換えます。
+`install.py` registers `HKCU\Software\Classes\SystemFileAssociations\.ext\shell\conv` for each target extension.
+Each target's command is `pythonw.exe conv.py "%1" target-extension`, and quality switching is `pythonw.exe conv.py --set best|standard`.
+When `--set` runs, it saves the current mode and rewrites the menu display name (position of ●).
 
-## ライセンス
- 
-このプロジェクトは [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)（SPDX: `PolyForm-Noncommercial-1.0.0`）で提供します。
- 
-- 個人利用、趣味、研究、教育機関・非営利団体・公的機関などでの**非営利目的**の利用・改変・再配布が可能です
-- 営利目的での利用（会社の業務での利用など）は許可されません
-- 再配布する場合は、ライセンスの条件（または上記 URL）と、下記の `Required Notice` の行を付けてください
-- OSI の定義する「オープンソース」ではなく、ソース公開型のライセンスです
+## Author
+
+- vor_ges
+- nur_ieren
+
+## License
+
+This project is distributed under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) (SPDX: `PolyForm-Noncommercial-1.0.0`).
+
+- Noncommercial use, modification, and redistribution are permitted for personal use, hobbies, research, educational institutions, nonprofit organizations, and public institutions.
+- Commercial use, including use for business purposes by companies, is not permitted.
+- When redistributing this software, you must include a copy of the license terms (or the URL above) and the following `Required Notice` line.
+- This is a source-available license, not an open-source license as defined by the Open Source Initiative (OSI).
 
 `Required Notice: Copyright (C) 2026 vor_ges and nur_ieren`
- 
-### 利用しているライブラリ
- 
-利用している主なライブラリのライセンスは次の通りです。
- 
+
+### Libraries used
+
+The licenses of the main libraries used are as follows.
+
 - [Pillow](https://github.com/python-pillow/Pillow): HPND
-- [PyMuPDF](https://github.com/pymupdf/PyMuPDF): AGPL-3.0（商用ライセンスも提供）
-- [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg): BSD-2-Clause（同梱の FFmpeg は別途 FFmpeg のライセンスに従います）
+- [PyMuPDF](https://github.com/pymupdf/PyMuPDF): AGPL-3.0 (commercial license also offered)
+- [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg): BSD-2-Clause (bundled FFmpeg is subject to FFmpeg's license separately)
